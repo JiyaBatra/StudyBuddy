@@ -16,6 +16,8 @@ from utils.olostep_client import generate_diagnostic
 from utils.constants import SUBJECTS
 from utils.layout import render_app_navbar, render_app_sidebar, render_footer
 
+from utils.n8n_client import trigger_n8n
+
 init_session()
 if not st.session_state.authenticated:
     st.switch_page("app.py")
@@ -101,6 +103,11 @@ else:
                                 result["score"], 1)
             plan = build_learning_plan(record["subject"], result["weak_concepts"], result["strong_concepts"])
             save_learning_plan(st.session_state.user_id, plan)
+            trigger_n8n("assessment_completed", {
+    "user_id": st.session_state.user_id,
+    "score": result["score"],
+    "weak_concepts": result["weak_concepts"],
+})
             st.session_state.assessment_result = result
             del st.session_state.diag_questions
             st.session_state.diag_index = 0
