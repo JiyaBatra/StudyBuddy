@@ -126,15 +126,21 @@ else:
     profile = get_profile(st.session_state.user_id)
     if not profile:
         st.markdown("<div class='lw-wordmark'>StudyBuddy</div>", unsafe_allow_html=True)
-        st.markdown("### Student onboarding")
-        st.write("Set up your learning preferences.")
-        name = st.text_input("Student name", value=st.session_state.user["full_name"])
-        goal = st.text_input("Learning goal")
-        subject = st.selectbox("Subject of interest", SUBJECTS)
-        level = st.selectbox("Current knowledge level", LEVELS)
-        style = st.selectbox("Preferred explanation style", EXPLANATION_STYLES)
-        target = st.slider("Daily learning target (minutes)", 10, 120, 30)
-        if st.button("Save and continue", type="primary"):
+        with st.container(border=True):
+            st.markdown("### Welcome! Let's set up your profile")
+            st.caption("This takes under a minute and personalises every explanation.")
+            with st.form("onboarding_form", border=False):
+                c1, c2 = st.columns(2)
+                name = c1.text_input("Student name", value=st.session_state.user["full_name"])
+                goal = c2.text_input("Learning goal", placeholder="e.g. Crack GATE, learn Python")
+                c3, c4, c5 = st.columns(3)
+                subject = c3.selectbox("Subject of interest", SUBJECTS)
+                level = c4.selectbox("Knowledge level", LEVELS)
+                style = c5.selectbox("Explanation style", EXPLANATION_STYLES)
+                target = st.slider("Daily learning target (minutes)", 10, 120, 30, step=5)
+                submitted = st.form_submit_button("Save and continue", type="primary",
+                                                  use_container_width=True)
+        if submitted:
             if not goal.strip():
                 st.error("Enter a learning goal")
             else:
