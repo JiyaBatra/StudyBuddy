@@ -1,16 +1,19 @@
 import streamlit as st
+from requests.exceptions import RequestException
+
 from utils.styles import CSS
 
 st.set_page_config(page_title="Diagnostic Assessment", layout="wide", initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 
 from auth.session_manager import init_session
-from database.database_operations import get_profile, save_assessment, save_topic_progress
-from core.assessment_engine import generate_diagnostic, evaluate
+from database.database_operations import (
+    get_profile, save_assessment, save_topic_progress, save_learning_plan,
+)
+from core.assessment_engine import evaluate
 from core.learning_plan import build_learning_plan
-from database.database_operations import save_learning_plan
+from utils.olostep_client import generate_diagnostic
 from utils.constants import SUBJECTS
-from core.llm_engine import GeminiAPIError
 from utils.layout import render_app_navbar, render_app_sidebar, render_footer
 
 init_session()
@@ -19,24 +22,42 @@ if not st.session_state.authenticated:
 render_app_sidebar("Assessments")
 render_app_navbar("Diagnostic Assessment")
 
-profile = get_profile(st.session_state.user_id)
+profile = get_profile(st.session_state.user_id) or {}
 st.subheader("Diagnostic Assessment")
 
 if "diag_questions" not in st.session_state:
-    subject = st.selectbox("Subject", SUBJECTS,
-                           index=SUBJECTS.index(profile.get("preferred_subject", SUBJECTS[0])))
-    topic = st.text_input("Topic", value="Foundations")
-    if st.button("Generate five questions", type="primary"):
-        with st.spinner("Preparing your diagnostic..."):
+    # Show the last result, if the student just finished an assessment
+    last = st.session_state.get("assessment_result")
+    if last:
+        with st.container(border=True):
+            st.markdown("#### Last assessment result")
+            st.metric("Score", f"{last['score']}%")
+            r1, r2 = st.columns(2)
+            r1.write("**Strong concepts**")
+            r1.write(", ".join(last["strong_concepts"]) or "None yet")
+            r2.write("**Needs practice**")
+            r2.write(", ".join(last["weak_concepts"]) or "None, great job")
+
+    with st.container(border=True):
+        st.markdown("#### Start a new diagnostic")
+        preferred = profile.get("preferred_subject", SUBJECTS[0])
+        default_index = SUBJECTS.index(preferred) if preferred in SUBJECTS else 0
+        c1, c2 = st.columns(2)
+        subject = c1.selectbox("Subject", SUBJECTS, index=default_index)
+        topic = c2.text_input("Topic", value="Foundations")
+        if st.button("Generate five questions", type="primary", use_container_width=True):
             try:
-                questions = generate_diagnostic(subject, topic)
-            except GeminiAPIError as exc:
+                with st.spinner("Researching the topic and preparing your diagnostic..."):
+                    questions = generate_diagnostic(
+                        subject, topic, profile.get("learning_level", "Beginner"))
+            except (RequestException, RuntimeError, ValueError) as exc:
                 st.error(f"Could not generate assessment: {exc}")
             else:
                 st.session_state.diag_questions = questions
                 st.session_state.diag_subject = subject
                 st.session_state.diag_topic = topic
                 st.session_state.diag_answers = [""] * len(questions)
+                st.session_state.diag_index = 0
                 st.rerun()
 else:
     questions = st.session_state.diag_questions
@@ -46,28 +67,29 @@ else:
     st.progress((index + 1) / len(questions))
     st.caption(f"Question {index + 1} of {len(questions)}")
     q = questions[index]
-    st.markdown(f"**{q['question']}**")
-    if q["type"] == "multiple_choice":
-        answer = st.radio("Select one answer", q["options"],
-                          index=None, key=f"diag_answer_{index}")
-        if answer:
+    with st.container(border=True):
+        st.markdown(f"**{q['question']}**")
+        if q["type"] == "multiple_choice":
+            answer = st.radio("Select one answer", q["options"],
+                              index=None, key=f"diag_answer_{index}")
+            if answer:
+                st.session_state.diag_answers[index] = answer
+        else:
+            answer = st.text_input("Your answer", key=f"diag_answer_{index}",
+                                   value=st.session_state.diag_answers[index])
             st.session_state.diag_answers[index] = answer
-    else:
-        answer = st.text_input("Your answer", key=f"diag_answer_{index}",
-                               value=st.session_state.diag_answers[index])
-        st.session_state.diag_answers[index] = answer
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        if index > 0 and st.button("Previous"):
+        if index > 0 and st.button("Previous", use_container_width=True):
             st.session_state.diag_index -= 1
             st.rerun()
     with c2:
-        if index < len(questions) - 1 and st.button("Next"):
+        if index < len(questions) - 1 and st.button("Next", use_container_width=True):
             st.session_state.diag_index += 1
             st.rerun()
     with c3:
-        if st.button("Submit assessment", type="primary"):
+        if st.button("Submit assessment", type="primary", use_container_width=True):
             result = evaluate(questions, st.session_state.diag_answers)
             record = {"subject": st.session_state.diag_subject,
                       "topic": st.session_state.diag_topic,
@@ -81,6 +103,7 @@ else:
             save_learning_plan(st.session_state.user_id, plan)
             st.session_state.assessment_result = result
             del st.session_state.diag_questions
+            st.session_state.diag_index = 0
             st.success("Assessment submitted. Your learning plan has been created.")
 
 render_footer()
