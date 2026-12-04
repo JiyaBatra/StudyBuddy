@@ -1,4 +1,5 @@
 import json
+import re
 import os
 
 import requests
@@ -112,3 +113,80 @@ def tutor_answer(profile: dict, topic: str, mistakes: list, question: str,
     result = data.get("result", data)
     return {"answer": _extract_answer(result) or "I couldn't find an answer. Try rephrasing your question.",
             "sources": _clean_sources(result.get("sources"))}
+
+
+# ---------------------------------------------------------------------------
+# Diagnostic assessment
+# ---------------------------------------------------------------------------
+def _extract_json(result: dict):
+    """Pull structured JSON out of an Olostep answer (handles code fences)."""
+    raw = result.get("json_content") or result.get("answer") or ""
+    if isinstance(raw, (dict, list)):
+        return raw
+    text = re.sub(r"^```(?:json)?|```$", "", str(raw).strip(), flags=re.M).strip()
+    return json.loads(text)
+
+
+def _clean_questions(items, topic: str) -> list:
+    """Keep only well-formed questions, in the shape the assessment page expects."""
+    clean = []
+    for q in items or []:
+        if not isinstance(q, dict):
+            continue
+        question = str(q.get("question", "")).strip()
+        answer = str(q.get("correct_answer") or q.get("answer") or "").strip()
+        concept = str(q.get("concept") or "").strip() or topic
+        if not question or not answer:
+            continue
+        if q.get("type") == "multiple_choice":
+            options = [str(o).strip() for o in q.get("options", []) if str(o).strip()]
+            if len(options) < 2:
+                continue
+            if answer not in options:
+                match = next((o for o in options if o.lower() == answer.lower()), None)
+                if not match:
+                    continue
+                answer = match
+            clean.append({"question": question, "type": "multiple_choice", "options": options,
+                          "correct_answer": answer, "answer": answer, "concept": concept})
+        else:
+            clean.append({"question": question, "type": "short_answer",
+                          "correct_answer": answer, "answer": answer, "concept": concept})
+    return clean
+
+
+def generate_diagnostic(subject: str, topic: str, level: str = "Beginner") -> list:
+    """Generate a 5-question diagnostic with Olostep (4 multiple choice + 1 short answer)."""
+    task = (
+        f"Create a diagnostic assessment of exactly 5 questions on '{topic}' in the subject "
+        f"'{subject}' for a {level} student. Questions 1 to 4 must be multiple choice with "
+        "exactly 4 options each. Question 5 must be a short-answer question whose correct "
+        "answer is one or two words. The correct_answer of a multiple choice question must be "
+        "copied exactly from its options. Each question needs a 'concept' (2 to 4 words) "
+        "naming the skill it tests. Cover different concepts and make sure every answer is accurate."
+    )
+    schema = {"questions": [{
+        "question": "question text",
+        "type": "multiple_choice or short_answer",
+        "options": ["option A", "option B", "option C", "option D"],
+        "correct_answer": "the correct option text, or the short answer",
+        "concept": "concept being tested",
+    }]}
+
+    best = []
+    for _ in range(2):
+        data = _post("/answers", {"task": task, "json_format": schema})
+        result = data.get("result", data)
+        try:
+            parsed = _extract_json(result)
+        except ValueError:
+            continue
+        items = parsed.get("questions") if isinstance(parsed, dict) else parsed
+        questions = _clean_questions(items, topic)[:5]
+        if len(questions) > len(best):
+            best = questions
+        if len(best) == 5:
+            break
+    if len(best) < 3:
+        raise ValueError("Olostep did not return a usable set of questions. Please try again.")
+    return best
