@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 
 import requests
@@ -38,13 +39,25 @@ def trigger_n8n(event: str, payload: dict) -> bool:
 
         user_id = str(payload.get("user_id", "anon"))
         today = datetime.date.today().isoformat()
+        sent_id = f"{event}:{user_id}:{today}"
         try:
-            db["n8n_sent"].insert_one({"_id": f"{event}:{user_id}:{today}"})
+            db["n8n_sent"].insert_one({"_id": sent_id})
         except DuplicateKeyError:
             return False
 
-        resp = requests.post(url, json={"event": event, **payload}, timeout=10)
-        resp.raise_for_status()
+        try:
+            # default=str makes ObjectId and similar types JSON-safe
+            resp = requests.post(
+                url,
+                data=json.dumps({"event": event, **payload}, default=str),
+                headers={"Content-Type": "application/json"},
+                timeout=10,
+            )
+            resp.raise_for_status()
+        except Exception:
+            # Free the daily slot so a failed call doesn't block the user
+            db["n8n_sent"].delete_one({"_id": sent_id})
+            return False
         db["n8n_usage"].update_one({"_id": "total"}, {"$inc": {"count": 1}}, upsert=True)
         return True
     except Exception:
