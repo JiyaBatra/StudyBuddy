@@ -14,7 +14,7 @@ init_session()
 if not st.session_state.get("authenticated"):
     st.switch_page("app.py")
 
-render_app_sidebar()
+render_app_sidebar("Web Research")
 render_app_navbar("Web Research")
 profile = get_profile(st.session_state.user_id) or {}
 
