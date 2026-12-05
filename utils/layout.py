@@ -4,6 +4,7 @@ import streamlit as st
 APP_PAGES = [
     ("Dashboard", "pages/1_Dashboard.py"),
     ("AI Tutor", "pages/2_AI_Tutor.py"),
+    ("Web Research", "pages/2_Web_Research.py"),
     ("Assessments", "pages/3_Assessment.py"),
     ("Learning Plan", "pages/4_Learning_Plan.py"),
     ("Adaptive Quiz", "pages/5_Adaptive_Quiz.py"),
@@ -13,15 +14,56 @@ APP_PAGES = [
     ("Profile & Settings", "pages/9_Profile.py"),
 ]
 
+# Pages anyone can open, signed in or not
+PUBLIC_PAGES = [
+    ("Home", "pages/0_Home.py"),
+    ("Partners", "pages/10_Partners.py"),
+]
+
+PUBLIC_CSS = """
+<style>
+.lw-navbar-links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.lw-navbar-plain {
+  color: var(--ink) !important;
+  font-weight: 600;
+  opacity: 0.85;
+  text-decoration: none !important;
+}
+.lw-navbar-plain:hover { opacity: 1; }
+</style>
+"""
+
+HIDE_SIDEBAR_CSS = """
+<style>
+[data-testid="stSidebar"],
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] { display: none !important; }
+</style>
+"""
+
 
 def render_public_navbar(signin_href="#login"):
     st.markdown(
-        "<div class='lw-navbar lw-public-navbar'>"
+        PUBLIC_CSS
+        + "<div class='lw-navbar lw-public-navbar'>"
         "<a class='lw-navbar-brand' href='/'>StudyBuddy</a>"
+        "<div class='lw-navbar-links'>"
+        "<a class='lw-navbar-plain' href='/Home'>Home</a>"
+        "<a class='lw-navbar-plain' href='/Partners'>Partners</a>"
         f"<a class='lw-navbar-link' href='{html.escape(signin_href, quote=True)}'>Sign In</a>"
-        "</div>",
+        "</div></div>",
         unsafe_allow_html=True,
     )
+
+
+def render_page_shell(active_page, title):
+    """Chrome for pages that work signed in or signed out (Home, Partners)."""
+    if st.session_state.get("authenticated"):
+        render_app_sidebar(active_page)
+        render_app_navbar(title)
+    else:
+        st.markdown(HIDE_SIDEBAR_CSS, unsafe_allow_html=True)
+        render_public_navbar("/")
 
 
 def render_background_video():
@@ -67,6 +109,15 @@ def render_app_sidebar(active_page=None):
             key=f"sidebar_{page.rsplit('/', 1)[-1].replace('.py', '')}",
         ):
             st.switch_page(page)
+    st.sidebar.markdown("<div class='lw-sidebar-label'>ABOUT</div>", unsafe_allow_html=True)
+    for label, page in PUBLIC_PAGES:
+        if st.sidebar.button(
+            label,
+            type="primary" if label == active_page else "secondary",
+            use_container_width=True,
+            key=f"sidebar_{page.rsplit('/', 1)[-1].replace('.py', '')}",
+        ):
+            st.switch_page(page)
     st.sidebar.divider()
     if st.sidebar.button("Log out", use_container_width=True, key="learnwise_sidebar_logout"):
         _logout_and_redirect()
@@ -76,7 +127,7 @@ def render_footer():
     links = "".join(
         f"<a href='/{page.rsplit('/', 1)[-1].removesuffix('.py').split('_', 1)[-1]}'>"
         f"{html.escape(label)}</a>"
-        for label, page in APP_PAGES
+        for label, page in APP_PAGES + PUBLIC_PAGES
     )
     st.markdown(
         "<div class='lw-footer'>"
