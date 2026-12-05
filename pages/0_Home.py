@@ -3,11 +3,11 @@ import streamlit as st
 from utils.styles import CSS
 
 st.set_page_config(page_title="StudyBuddy | Learn smarter", layout="wide",
-                   initial_sidebar_state="collapsed")
+                   initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 
 from auth.session_manager import init_session
-from utils.layout import render_footer, render_page_shell
+from utils.layout import PARTNERS_PAGE, render_footer, render_page_shell
 
 init_session()
 render_page_shell("Home", "Home")
@@ -40,8 +40,8 @@ if st.session_state.get("authenticated"):
 else:
     if cta1.button("Get started", type="primary", use_container_width=True):
         st.switch_page("app.py")
-if cta2.button("Meet our partners", use_container_width=True):
-    st.switch_page("pages/10_Partners.py")
+if PARTNERS_PAGE and cta2.button("Meet our partners", use_container_width=True):
+    st.switch_page(PARTNERS_PAGE)
 
 # ---------- The idea ----------
 st.markdown("### The idea")
@@ -86,7 +86,7 @@ st.markdown(
     "</div>",
     unsafe_allow_html=True,
 )
-if st.button("See how we use our partners"):
-    st.switch_page("pages/10_Partners.py")
+if PARTNERS_PAGE and st.button("See how we use our partners"):
+    st.switch_page(PARTNERS_PAGE)
 
 render_footer()
