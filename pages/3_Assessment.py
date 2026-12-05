@@ -1,4 +1,3 @@
-
 import streamlit as st
 from requests.exceptions import RequestException
 
@@ -239,11 +238,17 @@ else:
             )
 
             # Trigger n8n automation
-            trigger_n8n("assessment_completed", {
+            if trigger_n8n("assessment_completed", {
                 "user_id": st.session_state.user_id,
+                "name": st.session_state.user["full_name"],
+                "email": st.session_state.user["email"],
+                "subject": record["subject"],
+                "topic": record["topic"],
                 "score": result["score"],
                 "weak_concepts": result["weak_concepts"],
-            })
+                "strong_concepts": result["strong_concepts"],
+            }):
+                st.toast("Your result was sent to the n8n automation.")
 
             # Save result in session
             st.session_state.assessment_result = result
