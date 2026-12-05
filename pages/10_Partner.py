@@ -86,7 +86,14 @@ for col, (title, text) in zip(st.columns(4), flow):
         unsafe_allow_html=True,
     )
 
-st.markdown("### Thank you to our hackathon partners")
+st.markdown("### Thank you")
+st.markdown(
+    "<div class='lw-card'>Thank you, <b>Homingo Hackday</b>, for providing free credits "
+    "for <b>Olostep</b> and <b>n8n</b>. They made this project possible.</div>",
+    unsafe_allow_html=True,
+)
+
+st.markdown("### Our hackathon partners")
 chips = "".join(
     "<span style='display:inline-block;margin:0 8px 8px 0;padding:6px 14px;"
     "border:1px solid #34383F;border-radius:999px;background:rgba(16,18,21,0.78)'>"
