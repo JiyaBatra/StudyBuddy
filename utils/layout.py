@@ -33,6 +33,19 @@ PUBLIC_CSS = """
 </style>
 """
 
+SIDEBAR_COMPACT_CSS = """
+<style>
+[data-testid="stSidebarUserContent"] { padding-top: 0.5rem !important; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.4rem; }
+[data-testid="stSidebar"] .stButton > button {
+  min-height: 36px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+[data-testid="stSidebar"] .lw-sidebar-label { margin-top: 4px; }
+</style>
+"""
+
 HIDE_SIDEBAR_CSS = """
 <style>
 [data-testid="stSidebar"],
@@ -99,6 +112,7 @@ def _logout_and_redirect():
 
 
 def render_app_sidebar(active_page=None):
+    st.sidebar.markdown(SIDEBAR_COMPACT_CSS, unsafe_allow_html=True)
     st.sidebar.markdown("<div class='lw-wordmark'>StudyBuddy</div>", unsafe_allow_html=True)
     st.sidebar.markdown("<div class='lw-sidebar-label'>LEARNING</div>", unsafe_allow_html=True)
     for label, page in APP_PAGES:
