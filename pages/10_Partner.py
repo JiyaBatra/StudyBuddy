@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import streamlit as st
 
 from utils.styles import CSS
@@ -12,10 +14,25 @@ from utils.layout import render_footer, render_page_shell
 init_session()
 render_page_shell("Partners", "Partners")
 
+LOGO_DIR = Path(__file__).resolve().parent.parent / "assets" / "partners"
+
+
+def logo(slug):
+    """Path of assets/partners/<slug>.png, or None if the file isn't there."""
+    path = LOGO_DIR / f"{slug}.png"
+    return str(path) if path.exists() else None
+
+
+st.markdown(
+    "<style>[data-testid='stImage'] img { border-radius: 12px; }</style>",
+    unsafe_allow_html=True,
+)
+
 # Add a partner here and it appears on the page automatically.
 PARTNERS = [
     {
         "name": "Olostep",
+        "logo": "olostep",
         "role": "Live web data and answers",
         "status": "Integrated",
         "url": "https://www.olostep.com",
@@ -31,6 +48,7 @@ PARTNERS = [
     },
     {
         "name": "n8n",
+        "logo": "n8n",
         "role": "Workflow automation",
         "status": "Integrated",
         "url": "https://n8n.io",
@@ -46,8 +64,11 @@ PARTNERS = [
 ]
 
 HACKATHON_PARTNERS = [
-    "Crustdata", "Bitsbee Ops", "Hooks by Bitsbee", "Bitsbee Tree", "Olostep",
-    "Cyberwave", "Keploy", ".xyz", "n8n", "Homingo Learn",
+    ("Crustdata", "crustdata"), ("Bitsbee Ops", "bitsbee-ops"),
+    ("Hooks by Bitsbee", "hooks"), ("Bitsbee Tree", "bitsbee-tree"),
+    ("Olostep", "olostep"), ("Cyberwave", "cyberwave"),
+    ("Keploy", "keploy"), (".xyz", "xyz"),
+    ("n8n", "n8n"), ("Homingo Learn", "homingo-learn"),
 ]
 
 st.markdown("## Our partners")
@@ -57,7 +78,11 @@ for partner in PARTNERS:
     with st.container(border=True):
         left, right = st.columns([4, 1])
         with left:
-            st.markdown(f"### {partner['name']}")
+            partner_logo = logo(partner["logo"]) if partner.get("logo") else None
+            if partner_logo:
+                st.image(partner_logo, width=170)
+            else:
+                st.markdown(f"### {partner['name']}")
             st.caption(partner["role"])
         with right:
             st.markdown(
@@ -94,12 +119,17 @@ st.markdown(
 )
 
 st.markdown("### Our hackathon partners")
-chips = "".join(
-    "<span style='display:inline-block;margin:0 8px 8px 0;padding:6px 14px;"
-    "border:1px solid #34383F;border-radius:999px;background:rgba(16,18,21,0.78)'>"
-    f"{name}</span>"
-    for name in HACKATHON_PARTNERS
-)
-st.markdown(chips, unsafe_allow_html=True)
+for row_start in range(0, len(HACKATHON_PARTNERS), 5):
+    row = HACKATHON_PARTNERS[row_start:row_start + 5]
+    for col, (name, slug) in zip(st.columns(5), row):
+        path = logo(slug)
+        if path:
+            col.image(path, width=110 if slug == "xyz" else 190)
+        else:
+            col.markdown(
+                "<span style='display:inline-block;padding:6px 14px;border:1px solid #34383F;"
+                f"border-radius:999px;background:rgba(16,18,21,0.78)'>{name}</span>",
+                unsafe_allow_html=True,
+            )
 
 render_footer()
