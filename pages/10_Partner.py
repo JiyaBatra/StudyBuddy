@@ -5,7 +5,7 @@ import streamlit as st
 from utils.styles import CSS
 
 st.set_page_config(page_title="Partners | StudyBuddy", layout="wide",
-                   initial_sidebar_state="collapsed")
+                   initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 
 from auth.session_manager import init_session
@@ -18,9 +18,12 @@ LOGO_DIR = Path(__file__).resolve().parent.parent / "assets" / "partners"
 
 
 def logo(slug):
-    """Path of assets/partners/<slug>.png, or None if the file isn't there."""
-    path = LOGO_DIR / f"{slug}.png"
-    return str(path) if path.exists() else None
+    """Path of <slug>.png in assets/partners/ or assets/, or None if it isn't there."""
+    for folder in (LOGO_DIR, LOGO_DIR.parent):
+        path = folder / f"{slug}.png"
+        if path.exists():
+            return str(path)
+    return None
 
 
 st.markdown(
