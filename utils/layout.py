@@ -35,6 +35,8 @@ PUBLIC_CSS = """
 
 SIDEBAR_COMPACT_CSS = """
 <style>
+/* Keep the app exactly one screen tall so the sidebar scrolls instead of being cut off */
+[data-testid="stAppViewContainer"] { height: 100vh !important; height: 100dvh !important; }
 [data-testid="stSidebarUserContent"] { padding-top: 0.5rem !important; }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.4rem; }
 [data-testid="stSidebar"] .stButton > button {
