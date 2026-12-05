@@ -1,5 +1,23 @@
 import html
+from pathlib import Path
+
 import streamlit as st
+
+
+def _find_page(*names):
+    """First page file that really exists in pages/, so a renamed file can't break links."""
+    pages = Path(__file__).resolve().parent.parent / "pages"
+    for name in names:
+        if (pages / name).exists():
+            return f"pages/{name}"
+    return None
+
+
+PARTNERS_PAGE = _find_page("10_Partners.py", "10_Partner.py")
+PARTNERS_URL = (
+    "/" + PARTNERS_PAGE.rsplit("/", 1)[-1].removesuffix(".py").split("_", 1)[-1]
+    if PARTNERS_PAGE else "/"
+)
 
 APP_PAGES = [
     ("Dashboard", "pages/1_Dashboard.py"),
@@ -15,10 +33,9 @@ APP_PAGES = [
 ]
 
 # Pages anyone can open, signed in or not
-PUBLIC_PAGES = [
-    ("Home", "pages/0_Home.py"),
-    ("Partners", "pages/10_Partners.py"),
-]
+PUBLIC_PAGES = [("Home", "pages/0_Home.py")]
+if PARTNERS_PAGE:
+    PUBLIC_PAGES.append(("Partners", PARTNERS_PAGE))
 
 PUBLIC_CSS = """
 <style>
@@ -58,13 +75,16 @@ HIDE_SIDEBAR_CSS = """
 
 
 def render_public_navbar(signin_href="#login"):
+    partners_link = (
+        f"<a class='lw-navbar-plain' href='{PARTNERS_URL}'>Partners</a>" if PARTNERS_PAGE else ""
+    )
     st.markdown(
         PUBLIC_CSS
         + "<div class='lw-navbar lw-public-navbar'>"
         "<a class='lw-navbar-brand' href='/'>StudyBuddy</a>"
         "<div class='lw-navbar-links'>"
         "<a class='lw-navbar-plain' href='/Home'>Home</a>"
-        "<a class='lw-navbar-plain' href='/Partners'>Partners</a>"
+        f"{partners_link}"
         f"<a class='lw-navbar-link' href='{html.escape(signin_href, quote=True)}'>Sign In</a>"
         "</div></div>",
         unsafe_allow_html=True,
